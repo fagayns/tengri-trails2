@@ -1,4 +1,8 @@
+using System.Security.Claims;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.EntityFrameworkCore;
 using TengriTrails.Database;
 using TengriTrails.Services;
@@ -12,6 +16,75 @@ builder.Services.AddScoped<BookingService>();
 builder.Services.AddSingleton<TourImageResolver>();
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
 builder.Services.AddHttpClient<TelegramClient>(client => client.Timeout = TimeSpan.FromSeconds(60));
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = GoogleDefaults.AuthenticationScheme;
+})
+.AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+{
+    options.LoginPath = "/auth/google";
+    options.LogoutPath = "/auth/logout";
+    options.Cookie.Name = "tengri-auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.SlidingExpiration = true;
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+});
+
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    builder.Services.AddAuthentication()
+        .AddGoogle(GoogleDefaults.AuthenticationScheme, options =>
+        {
+            options.ClientId = googleClientId;
+            options.ClientSecret = googleClientSecret;
+            options.CallbackPath = "/signin-google";
+            options.Scope.Add("profile");
+            options.SaveTokens = true;
+            options.Events.OnCreatingTicket = async context =>
+            {
+                var subject = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                var email = context.Principal?.FindFirstValue(ClaimTypes.Email);
+                if (string.IsNullOrWhiteSpace(subject) || string.IsNullOrWhiteSpace(email))
+                    return;
+
+                var name = context.Principal?.FindFirstValue(ClaimTypes.Name);
+                var picture = context.Principal?.FindFirst("picture")?.Value
+                    ?? context.Principal?.FindFirst("urn:google:picture")?.Value;
+                var db = context.HttpContext.RequestServices.GetRequiredService<TengriDbContext>();
+                var now = DateTime.UtcNow;
+                var user = await db.Users.FirstOrDefaultAsync(item => item.GoogleSubject == subject);
+                if (user is null)
+                {
+                    user = await db.Users.FirstOrDefaultAsync(item => item.Email == email);
+                    if (user is null)
+                    {
+                        user = new UserEntity
+                        {
+                            GoogleSubject = subject,
+                            Email = email,
+                            CreatedAtUtc = now
+                        };
+                        db.Users.Add(user);
+                    }
+                    else
+                    {
+                        user.GoogleSubject = subject;
+                    }
+                }
+
+                user.Email = email;
+                user.Name = name;
+                user.PictureUrl = picture;
+                user.UpdatedAtUtc = now;
+                await db.SaveChangesAsync();
+            };
+        });
+}
 
 // Enum (например, статус брони) отдаём строкой: "Confirmed", а не числом 2
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -70,6 +143,8 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
 
 var supportedLanguages = new[] { "ky", "ru", "en", "es", "fr", "zh" };
 
@@ -83,6 +158,26 @@ app.MapGet("/", (HttpContext context) =>
     var language = supportedLanguages.Contains(remembered) ? remembered : browser ?? "en";
     return Results.Redirect($"/{language}");
 }).ExcludeFromDescription(); // это редирект на страницу сайта, в API-документации он не нужен
+
+app.MapGet("/auth/google", async (HttpContext context, string? returnUrl) =>
+{
+    var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
+    var clientId = configuration["Authentication:Google:ClientId"];
+    var clientSecret = configuration["Authentication:Google:ClientSecret"];
+    if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+        return Results.Redirect($"{GetSafeReturnUrl(context, returnUrl)}?auth=google-not-configured");
+
+    var redirectUrl = GetSafeReturnUrl(context, returnUrl);
+    var properties = new AuthenticationProperties { RedirectUri = redirectUrl };
+    await context.ChallengeAsync(GoogleDefaults.AuthenticationScheme, properties);
+    return Results.Empty;
+}).ExcludeFromDescription();
+
+app.MapPost("/auth/logout", async (HttpContext context, string? returnUrl) =>
+{
+    await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Redirect(GetSafeReturnUrl(context, returnUrl));
+}).ExcludeFromDescription();
 
 app.MapGet("/healthz", () => Results.Ok("ok"))
    .WithTags("System")
@@ -176,6 +271,17 @@ app.MapGet("/api/bookings/{id:long}", async (long id, TengriDbContext db) =>
 .WithDescription("id: числовой идентификатор бронирования. Личные данные клиента (имя, email, телефон) не возвращаются.")
 .Produces<BookingInfo>(StatusCodes.Status200OK)
 .Produces(StatusCodes.Status404NotFound);
+
+static string GetSafeReturnUrl(HttpContext context, string? returnUrl)
+{
+    if (!string.IsNullOrWhiteSpace(returnUrl) && Uri.TryCreate(returnUrl, UriKind.Relative, out _)
+        && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal))
+        return returnUrl;
+
+    var remembered = context.Request.Cookies["tengri-lang"];
+    return new[] { "ky", "ru", "en", "es", "fr", "zh" }.Contains(remembered) ? $"/{remembered}" : "/en";
+}
+
 
 app.MapRazorPages();
 app.Run();

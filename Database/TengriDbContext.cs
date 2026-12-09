@@ -12,6 +12,7 @@ public sealed class TengriDbContext(DbContextOptions<TengriDbContext> options) :
     public DbSet<BookingEntity> Bookings => Set<BookingEntity>();
     public DbSet<PaymentEntity> Payments => Set<PaymentEntity>();
     public DbSet<BookingStatusLogEntity> BookingStatusLogs => Set<BookingStatusLogEntity>();
+    public DbSet<UserEntity> Users => Set<UserEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -70,6 +71,14 @@ public sealed class TengriDbContext(DbContextOptions<TengriDbContext> options) :
             entity.Property(payment => payment.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasOne(payment => payment.Booking).WithMany(booking => booking.Payments)
                 .HasForeignKey(payment => payment.BookingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserEntity>(entity =>
+        {
+            entity.HasIndex(user => user.GoogleSubject).IsUnique();
+            entity.HasIndex(user => user.Email).IsUnique();
+            entity.Property(user => user.GoogleSubject).HasMaxLength(255);
+            entity.Property(user => user.Email).HasMaxLength(320);
         });
 
         modelBuilder.Entity<BookingStatusLogEntity>(entity =>

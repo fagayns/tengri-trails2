@@ -130,6 +130,17 @@ public sealed class PaymentEntity
     public BookingEntity Booking { get; set; } = null!;
 }
 
+public sealed class UserEntity
+{
+    public long Id { get; set; }
+    public required string GoogleSubject { get; set; }
+    public required string Email { get; set; }
+    public string? Name { get; set; }
+    public string? PictureUrl { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
 public sealed class BookingStatusLogEntity
 {
     public long Id { get; set; }

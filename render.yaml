@@ -9,6 +9,10 @@ services:
         sync: false
       - key: Telegram__ChatId
         sync: false
+      - key: Authentication__Google__ClientId
+        sync: false
+      - key: Authentication__Google__ClientSecret
+        sync: false
       # Optional: persistent Postgres (e.g. Neon) instead of the temporary SQLite file
       # - key: Database__Provider
       #   value: Postgres

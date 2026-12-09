@@ -40,6 +40,12 @@ img { display: block; max-width: 100%; }
 .main-nav { display: flex; align-items: center; gap: 35px; font-size: 14px; font-weight: 500; }
 .main-nav > a { opacity: .88; transition: opacity .2s ease; }
 .main-nav > a:hover { opacity: 1; }
+.auth-nav { display: flex; align-items: center; gap: 8px; }
+.auth-user { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; opacity: .9; }
+.auth-form { margin: 0; }
+.auth-button { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 7px; padding: 7px 11px; border: 1px solid rgba(255,255,255,.38); border-radius: 999px; color: white; background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.auth-login { background: white; color: var(--forest); border-color: white; }
+.auth-login svg { width: 15px; height: 15px; }
 .language-switcher { display: flex; align-items: center; gap: 3px; padding: 4px; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; }
 .language-link { min-width: 34px; padding: 7px 8px; border-radius: 999px; text-align: center; font-size: 12px; opacity: .76; transition: background .2s, color .2s, opacity .2s; }
 .language-link.is-active, .language-link:hover { color: var(--forest); background: white; opacity: 1; }
@@ -388,6 +394,9 @@ img { display: block; max-width: 100%; }
     .main-nav { position: absolute; top: 12px; right: 12px; left: 12px; display: none; align-items: stretch; gap: 19px; padding: 78px 22px 23px; border: 1px solid rgba(255,255,255,.22); border-radius: 17px; background: rgba(37,76,66,.96); box-shadow: 0 20px 45px rgba(20,38,34,.22); }
     .main-nav.is-open { display: flex; flex-direction: column; }
     .main-nav > a { font-size: 16px; }
+    .auth-nav { align-self: flex-start; }
+    .auth-user { max-width: 180px; }
+    .auth-button { min-height: 38px; }
     .language-switcher { align-self: flex-start; gap: 4px; }
     .language-link { min-width: 38px; font-size: 12px; }
     .hero { min-height: 730px; min-height: max(690px, 100svh); align-items: center; }

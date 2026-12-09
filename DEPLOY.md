@@ -25,6 +25,29 @@ dotnet run
    - `ConnectionStrings__Postgres` = `Host=...;Database=...;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true`
    - `Telegram__BotToken` = токен бота
    - `Telegram__ChatId` = ваш chat id
+   - `Authentication__Google__ClientId` = OAuth Client ID из Google Cloud
+   - `Authentication__Google__ClientSecret` = OAuth Client Secret из Google Cloud
+
+## Google OAuth
+1. Откройте Google Cloud Console: https://console.cloud.google.com/.
+2. Создайте проект и откройте **APIs & Services → OAuth consent screen**. Настройте экран согласия и, при необходимости, добавьте тестовых пользователей.
+3. Откройте **APIs & Services → Credentials → Create credentials → OAuth client ID**.
+4. Выберите **Web application**.
+5. В **Authorized JavaScript origins** добавьте адрес Render без пути, например `https://tengri-trails.onrender.com`.
+6. В **Authorized redirect URIs** добавьте `https://tengri-trails.onrender.com/signin-google`.
+7. Скопируйте **Client ID** и **Client Secret** и сохраните их только в Render Environment или локально через user-secrets — не добавляйте их в Git и не публикуйте в `appsettings.json`.
+
+Локально:
+```bash
+dotnet user-secrets set "Authentication:Google:ClientId" "ВАШ_CLIENT_ID"
+dotnet user-secrets set "Authentication:Google:ClientSecret" "ВАШ_CLIENT_SECRET"
+dotnet run
+```
+
+Для локального Google OAuth добавьте redirect URI вида `http://localhost:5000/signin-google` и используйте порт, который показывает `dotnet run`.
+
+После настройки откройте `/auth/google` или нажмите кнопку Google в шапке сайта.
+
 5. Deploy. Бесплатный Render засыпает после ~15 минут без запросов: откройте сайт перед показом
    (или пингуйте `/healthz` через UptimeRobot). Пока сервис спит, команды бота не отвечают.
 
