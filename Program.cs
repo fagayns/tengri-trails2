@@ -274,12 +274,15 @@ app.MapGet("/api/bookings/{id:long}", async (long id, TengriDbContext db) =>
 
 static string GetSafeReturnUrl(HttpContext context, string? returnUrl)
 {
-    if (!string.IsNullOrWhiteSpace(returnUrl) && Uri.TryCreate(returnUrl, UriKind.Relative, out _)
-        && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal))
+    var supportedLanguages = new[] { "ky", "ru", "en", "es", "fr", "zh" };
+    if (!string.IsNullOrWhiteSpace(returnUrl)
+        && Uri.TryCreate(returnUrl, UriKind.Relative, out _)
+        && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal)
+        && supportedLanguages.Contains(returnUrl.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()))
         return returnUrl;
 
     var remembered = context.Request.Cookies["tengri-lang"];
-    return new[] { "ky", "ru", "en", "es", "fr", "zh" }.Contains(remembered) ? $"/{remembered}" : "/en";
+    return supportedLanguages.Contains(remembered) ? $"/{remembered}" : "/en";
 }
 
 
